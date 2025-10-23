@@ -1,0 +1,170 @@
+--[[
+    Title: Teleport by Job ID / Instance ID (Smaller GUI)
+    Description: 
+    This script creates a COMPACT, functional GUI to join a specific Roblox server
+    instance using its unique Job ID (also known as the Instance ID).
+    
+    -- V3.0: GUI dimensions reduced for a smaller footprint.
+--]]
+
+-- Configuration
+local ACCENT_COLOR = Color3.fromRGB(255, 120, 0) -- Orange/Amber for Teleport
+local TEXT_COLOR = Color3.fromRGB(255, 255, 255)
+local BACKGROUND_COLOR = Color3.fromRGB(30, 30, 30)
+
+-- Services
+local TeleportService = game:GetService("TeleportService")
+local CoreGui = game:GetService("CoreGui")
+local player = game.Players.LocalPlayer
+local CurrentPlaceId = game.PlaceId -- The game ID to join
+
+-- =========================================================================
+-- UTILITY FUNCTION: Parse Job ID from input
+-- =========================================================================
+local function getJobId(text)
+    -- Look for the Job ID pattern (GUID format is common)
+    local jobId = text:match("([%w%-]+)") 
+    
+    -- Check for a reasonable length to ensure it's not empty garbage
+    if jobId and string.len(jobId) >= 30 then 
+        return jobId
+    end
+    return nil
+end
+
+-- =========================================================================
+-- GUI CONSTRUCTION (Updated Dimensions)
+-- =========================================================================
+
+-- Cleanup existing GUI instances
+pcall(function() CoreGui:FindFirstChild("JobIdTeleportGUI"):Destroy() end)
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "JobIdTeleportGUI"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Global
+gui.Parent = CoreGui
+
+-- NEW SIZE: 300x180
+local mainFrame = Instance.new("Frame", gui)
+mainFrame.Size = UDim2.new(0, 300, 0, 180)
+mainFrame.Position = UDim2.new(0.5, -150, 0.5, -90) -- Centered for 300x180
+mainFrame.BackgroundColor3 = BACKGROUND_COLOR
+mainFrame.BorderSizePixel = 0
+mainFrame.ClipsDescendants = true
+mainFrame.Transparency = 0.1 
+
+local frameCorner = Instance.new("UICorner", mainFrame)
+frameCorner.CornerRadius = UDim.new(0, 10)
+
+-- Title
+local title = Instance.new("TextLabel", mainFrame)
+title.Size = UDim2.new(1, 0, 0, 30)
+title.Position = UDim2.new(0, 0, 0, 5) -- Adjusted position
+title.Text = "TELEPORT BY JOB ID"
+title.Font = Enum.Font.GothamBlack
+title.TextSize = 20 -- Reduced text size
+title.TextColor3 = ACCENT_COLOR
+title.BackgroundTransparency = 1
+
+-- Info Label
+local infoLabel = Instance.new("TextLabel", mainFrame)
+infoLabel.Size = UDim2.new(1, -30, 0, 20)
+infoLabel.Position = UDim2.new(0, 15, 0, 40) -- Adjusted position
+infoLabel.Text = "Enter the server's Job ID (Instance ID):"
+infoLabel.Font = Enum.Font.SourceSans
+infoLabel.TextSize = 13
+infoLabel.TextColor3 = TEXT_COLOR
+infoLabel.BackgroundTransparency = 1
+infoLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+-- Input Box
+local IdInput = Instance.new("TextBox", mainFrame)
+IdInput.Name = "IdInput"
+IdInput.Size = UDim2.new(1, -30, 0, 30) -- Reduced size
+IdInput.Position = UDim2.new(0, 15, 0, 65) -- Adjusted position
+IdInput.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+IdInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+IdInput.Font = Enum.Font.SourceSans
+IdInput.TextSize = 14
+IdInput.PlaceholderText = "Example: 59f170f6-5991-4e78-b118-2e0a2944b1c5" 
+IdInput.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
+IdInput.ClearTextOnFocus = false
+
+local InputCorner = Instance.new("UICorner", IdInput)
+InputCorner.CornerRadius = UDim.new(0, 5)
+
+-- Message Label
+local messageLabel = Instance.new("TextLabel", mainFrame)
+messageLabel.Size = UDim2.new(1, -30, 0, 20)
+messageLabel.Position = UDim2.new(0, 15, 0, 95) -- Adjusted position
+messageLabel.Text = ""
+messageLabel.Font = Enum.Font.SourceSans
+messageLabel.TextSize = 14
+messageLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+messageLabel.BackgroundTransparency = 1
+messageLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+-- Submit Button
+local SubmitButton = Instance.new("TextButton", mainFrame)
+SubmitButton.Name = "SubmitButton"
+SubmitButton.Size = UDim2.new(1, -30, 0, 40) -- Reduced size
+SubmitButton.Position = UDim2.new(0, 15, 0, 120) -- Adjusted position
+SubmitButton.BackgroundColor3 = ACCENT_COLOR
+SubmitButton.TextColor3 = Color3.fromRGB(0, 0, 0)
+SubmitButton.Font = Enum.Font.GothamBold
+SubmitButton.TextSize = 16 -- Reduced text size
+SubmitButton.Text = "JOIN JOB ID"
+
+local ButtonCorner = Instance.new("UICorner", SubmitButton)
+ButtonCorner.CornerRadius = UDim.new(0, 7)
+
+-- =========================================================================
+-- LOGIC
+-- =========================================================================
+
+local function displayMessage(text, color, duration)
+    messageLabel.Text = text
+    messageLabel.TextColor3 = color
+    task.wait(duration or 3)
+    messageLabel.Text = ""
+end
+
+SubmitButton.MouseButton1Click:Connect(function()
+    SubmitButton.AutoButtonColor = false 
+    
+    local rawInput = IdInput.Text
+    local jobId = getJobId(rawInput)
+    
+    if not jobId then
+        displayMessage("❌ Invalid Job ID format detected. Too short.", Color3.fromRGB(255, 50, 50))
+        return
+    end
+    
+    local destinationPlaceId = CurrentPlaceId 
+
+    SubmitButton.Text = "TELEPORTING..."
+    SubmitButton.BackgroundColor3 = Color3.fromRGB(0, 150, 255) -- Blue while loading
+    
+    -- TeleportToPlaceInstance requires the PlaceId and the Job ID
+    local success, err = pcall(function()
+        TeleportService:TeleportToPlaceInstance(destinationPlaceId, jobId, player)
+    end)
+    
+    if success then
+        displayMessage("✅ Teleport initiated! Joining Job ID: " .. jobId, ACCENT_COLOR, 1)
+    else
+        SubmitButton.Text = "TELEPORT FAILED"
+        SubmitButton.BackgroundColor3 = Color3.fromRGB(255, 50, 50) -- Red on failure
+        displayMessage("🛑 Teleport failed: " .. tostring(err), Color3.fromRGB(255, 50, 50), 5)
+    end
+    
+    -- Reset button state after a short delay
+    task.wait(1)
+    SubmitButton.Text = "JOIN JOB ID"
+    SubmitButton.BackgroundColor3 = ACCENT_COLOR
+end)
+
+-- Ensure the GUI is enabled
+gui.Enabled = true
